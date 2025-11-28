@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Astro-AI | Multi-Agent Astrology Suite</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="bg-orbit"></div>
+  <div class="bg-orbit second"></div>
+
+  <div class="app-container fade-in">
+    <header class="slide-down">
+      <h1>Astro-AI</h1>
+      <p class="subtitle">Multi-Agent Astrology Birth Chart &amp; Life Insights</p>
+    </header>
+
+    <!-- TOP: TOOL SELECTOR -->
+    <section class="tools-section card-float">
+      <h2>Choose a Tool</h2>
+      <p class="tools-subtitle">
+        Select one option, then enter your birth details and press Calculate.
+      </p>
+
+      <div class="tools-grid">
+        <div class="tool-card">
+          <h3>Full Birth Chart Reading</h3>
+          <p class="tool-text">
+            Multi-agent AI reading covering personality, career, relationships and remedies.
+          </p>
+          <button
+            type="button"
+            class="btn-outline tool-btn"
+            data-tool="reading"
+          >
+            Use this
+          </button>
+        </div>
+
+        <div class="tool-card">
+          <h3>Sun Sign</h3>
+          <p class="tool-text">
+            Basic zodiac sun sign and its core meaning.
+          </p>
+          <button
+            type="button"
+            class="btn-outline tool-btn"
+            data-tool="sun"
+          >
+            Use Sun Sign
+          </button>
+        </div>
+
+        <div class="tool-card">
+          <h3>Moon Sign Insight</h3>
+          <p class="tool-text">
+            Approximate Moon sign and emotional nature reading.
+          </p>
+          <button
+            type="button"
+            class="btn-outline tool-btn"
+            data-tool="moon"
+          >
+            Use Moon Sign
+          </button>
+        </div>
+
+        <div class="tool-card">
+          <h3>Numerology – Moolaank &amp; Bhaagyank</h3>
+          <p class="tool-text">
+            Core numerology numbers from DOB with AI explanation.
+          </p>
+          <button
+            type="button"
+            class="btn-outline tool-btn"
+            data-tool="numerology"
+          >
+            Use Numerology
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- FORM -->
+    <section class="form-section card-float delay-1">
+      <h2>Enter Birth Details</h2>
+      <form id="astro-form">
+        <div class="form-row">
+          <div class="form-group full-width">
+            <label for="name">Name</label>
+            <input id="name" type="text" placeholder="Your full name" required />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="dob">Date of Birth</label>
+            <input id="dob" type="date" required />
+          </div>
+
+          <div class="form-group">
+            <label>Time of Birth</label>
+            <div class="time-wrapper">
+              <input id="hour" type="number" min="1" max="12" placeholder="HH" required />
+              <span class="time-sep">:</span>
+              <input id="minute" type="number" min="0" max="59" placeholder="MM" required />
+              <select id="ampm" required>
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+            </div>
+            <small class="hint">Use local birth time with AM / PM</small>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group full-width">
+            <label for="place">Place of Birth</label>
+            <div class="place-wrapper">
+              <input
+                id="place"
+                type="text"
+                placeholder="Start typing city name..."
+                autocomplete="off"
+                required
+              />
+              <div id="place-suggestions" class="suggestions hidden"></div>
+            </div>
+            <small class="hint">Type at least 2 letters to see suggestions</small>
+          </div>
+        </div>
+
+        <button type="submit" id="submit-btn" class="btn-gradient">
+          <span class="btn-text">Select a tool above first</span>
+          <span class="btn-glow"></span>
+        </button>
+      </form>
+
+      <p class="note">
+        Note: This is an AI-based interpretive reading for educational purposes, not a guaranteed prediction.
+      </p>
+    </section>
+
+    <!-- RESULT -->
+    <section class="result-section card-float delay-1 hidden">
+      <h2>Result</h2>
+      <div id="loader" class="loader hidden">
+        <div class="loader-bar"></div>
+        <p>Processing your selected astrology tool...</p>
+      </div>
+      <div id="error" class="error hidden"></div>
+      <div id="report" class="report-box"></div>
+    </section>
+  </div>
+
+  <script>
+    // ------------ DOM references -------------
+    const placeInput = document.getElementById("place");
+    const suggestionsBox = document.getElementById("place-suggestions");
+    const form = document.getElementById("astro-form");
+    const loader = document.getElementById("loader");
+    const reportBox = document.getElementById("report");
+    const errorBox = document.getElementById("error");
+    const submitBtn = document.getElementById("submit-btn");
+    const resultSection = document.querySelector(".result-section");
+    const toolButtons = document.querySelectorAll(".tool-btn");
+    const mainBtnText = document.querySelector(".btn-text");
+
+    let currentTool = null; // nothing selected at start
+
+    // ------------ city suggestions -------------
+    const cities = [
+      "Delhi","New Delhi","Mumbai","Bengaluru","Bangalore","Hyderabad","Chennai","Kolkata",
+      "Pune","Jaipur","Chandigarh","Ahmedabad","Surat","Lucknow","Noida","Gurugram","Indore",
+      "Nagpur","Patna","Bhopal","Thane","Kochi","Varanasi","Amritsar","Shillong","Goa",
+      "Dubai","London","New York","Singapore"
+    ];
+
+    function showSuggestions(value) {
+      const q = value.trim().toLowerCase();
+      if (q.length < 2) {
+        suggestionsBox.classList.add("hidden");
+        suggestionsBox.innerHTML = "";
+        return;
+      }
+      const filtered = cities.filter(c => c.toLowerCase().includes(q));
+      if (!filtered.length) {
+        suggestionsBox.classList.add("hidden");
+        suggestionsBox.innerHTML = "";
+        return;
+      }
+      suggestionsBox.innerHTML = "";
+      filtered.slice(0, 6).forEach(city => {
+        const div = document.createElement("div");
+        div.className = "suggestion-item";
+        div.textContent = city;
+        div.onclick = () => {
+          placeInput.value = city;
+          suggestionsBox.classList.add("hidden");
+        };
+        suggestionsBox.appendChild(div);
+      });
+      suggestionsBox.classList.remove("hidden");
+    }
+
+    placeInput.addEventListener("input", e => showSuggestions(e.target.value));
+    document.addEventListener("click", e => {
+      if (!e.target.closest(".place-wrapper")) suggestionsBox.classList.add("hidden");
+    });
+
+    // ------------ tool selection -------------
+    function setTool(tool) {
+      currentTool = tool;
+
+      toolButtons.forEach(btn => {
+        if (btn.dataset.tool === tool) btn.classList.add("btn-outline-active");
+        else btn.classList.remove("btn-outline-active");
+      });
+
+      const labelMap = {
+        reading: "Generate Full Birth-Chart Reading",
+        sun: "Calculate Sun Sign",
+        moon: "Generate Moon Sign Insight",
+        numerology: "Calculate Moolaank & Bhaagyank"
+      };
+      mainBtnText.textContent = labelMap[tool] || "Calculate";
+
+      // clear and hide result for smooth UX
+      reportBox.innerHTML = "";
+      errorBox.classList.add("hidden");
+      resultSection.classList.add("hidden");
+    }
+
+    toolButtons.forEach(btn => {
+      btn.addEventListener("click", () => setTool(btn.dataset.tool));
+    });
+
+    // ------------ helpers -------------
+    function getBirthPayload() {
+      const name = document.getElementById("name").value;
+      const dob = document.getElementById("dob").value;
+      const place = placeInput.value;
+
+      const hourVal = parseInt(document.getElementById("hour").value || "0", 10);
+      const minuteVal = parseInt(document.getElementById("minute").value || "0", 10);
+      const ampm = document.getElementById("ampm").value;
+
+      let hour24 = hourVal;
+      if (ampm === "PM" && hour24 < 12) hour24 += 12;
+      if (ampm === "AM" && hour24 === 12) hour24 = 0;
+      const hh = String(hour24).padStart(2, "0");
+      const mm = String(minuteVal).padStart(2, "0");
+      const tob = `${hh}:${mm}`;
+
+      return { name, dob, tob, place };
+    }
+
+    // ------------ form submit -------------
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+
+      const { name, dob, tob, place } = getBirthPayload();
+
+      loader.classList.remove("hidden");
+      reportBox.innerHTML = "";
+      errorBox.classList.add("hidden");
+      submitBtn.disabled = true;
+
+      if (!currentTool) {
+        loader.classList.add("hidden");
+        submitBtn.disabled = false;
+        resultSection.classList.remove("hidden");
+        errorBox.textContent =
+          "Please select one tool from the top (Full Birth Chart, Sun Sign, Moon Sign or Numerology).";
+        errorBox.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        let url = "";
+        let body = {};
+
+        if (currentTool === "reading") {
+          if (!name || !dob || !tob || !place) throw new Error("Fill all birth details.");
+          url = "/api/reading";
+          body = { name, dob, tob, place };
+        } else if (currentTool === "sun") {
+          if (!dob) throw new Error("Select date of birth.");
+          url = "/api/sun-sign";
+          body = { dob };
+        } else if (currentTool === "moon") {
+          if (!dob || !tob || !place) throw new Error("DOB, time and place required.");
+          url = "/api/moon-sign";
+          body = { dob, tob, place };
+        } else if (currentTool === "numerology") {
+          if (!dob) throw new Error("Select date of birth.");
+          url = "/api/numerology";
+          body = { dob };
+        }
+
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+
+        const data = await res.json();
+        loader.classList.add("hidden");
+        submitBtn.disabled = false;
+
+        resultSection.classList.remove("hidden");
+        resultSection.scrollIntoView({ behavior: "smooth", block: "start" });
+
+        if (!res.ok) {
+          errorBox.textContent = data.error || "Something went wrong.";
+          errorBox.classList.remove("hidden");
+          return;
+        }
+
+        if (currentTool === "reading") {
+          reportBox.innerHTML = (data.report || "").replace(/\n/g, "<br>");
+        } else if (currentTool === "sun") {
+          reportBox.innerHTML = `<strong>${data.sign}</strong><br>${data.meaning}`;
+        } else if (currentTool === "moon") {
+          reportBox.innerHTML =
+            `<strong>Moon Sign:</strong> ${data.moon_sign}<br><br>` +
+            (data.explanation || "").replace(/\n/g, "<br>");
+        } else if (currentTool === "numerology") {
+          const exp = (data.explanation || "").replace(/\n/g, "<br>");
+          reportBox.innerHTML =
+            `<strong>Moolaank:</strong> ${data.moolaank}<br>` +
+            `<strong>Bhaagyank:</strong> ${data.bhaagyank}<br><br>${exp}`;
+        }
+      } catch (err) {
+        loader.classList.add("hidden");
+        submitBtn.disabled = false;
+        resultSection.classList.remove("hidden");
+        errorBox.textContent = err.message || "Something went wrong.";
+        errorBox.classList.remove("hidden");
+      }
+    });
+  </script>
+</body>
+</html>
